@@ -3,14 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Latest comments everywhere — NostrComments</title>
-<meta name="description" content="The newest comments written on any web page, read straight from public Nostr relays.">
+<title>Selected comments — NostrComments</title>
+<meta name="description" content="A selection of comments written on web pages with Nostr, read straight from public relays.">
 <!--
-  The newest comments on any page, for people who want to see what is being discussed right now.
+  A selection of comments on web pages, for people who want to see what this is used for.
 
   Like /thread/, everything happens in the visitor's browser: it asks the public relays for the
-  newest NIP-22 comments on web pages, checks every signature, and draws what passes. The reading
-  is createFeed and readLatest in ../lib/read.js; the drawing is ../lib/draw.js, as for a thread.
+  newest NIP-22 comments on web pages by the writers in writers.js, checks every signature, and
+  draws what passes. The reading is createFeed and readLatest in ../lib/read.js; the drawing is
+  ../lib/draw.js, as for a thread.
 
   The policy is /thread/'s: scripts and styles from this site only, connections to the listed
   relays only. tests/run.mjs checks it.
@@ -24,11 +25,11 @@
 
 <header>
   <img src="../favicon.svg" alt="">
-  <h1>Latest comments everywhere</h1>
+  <h1>Selected comments</h1>
 </header>
 <p class="sub">
-  The newest comments written on any web page, newest first, from public Nostr relays. Press the
-  page a comment is on to read the whole thread there.
+  Comments people wrote on web pages with Nostr, newest first, from a short list of writers. Press
+  the page a comment is on to read the whole thread there, including what everyone else wrote.
 </p>
 
 <p id="status"></p>
@@ -42,12 +43,17 @@
     server you contact does. Nothing is sent anywhere else, and there is no server behind this page.
   </p>
   <p>
-    It shows comments from every app that writes Nostr comments on web pages, not only from the
-    extension. Every comment, vote and name is shown only after its signature has been checked in
-    your browser. A comment its author deleted is not shown, one with five or more down-votes is
+    This is a selection, not everything. Anybody can write a Nostr comment on a web page, and most
+    of what the relays hold is bots and tests, so this page shows the comments of a few writers
+    picked by hand. Most of them are by joey, who makes NostrComments. The list is
+    <a href="https://github.com/nostrcomments/nostrcomments.github.io/blob/main/latest/writers.js">writers.js</a>;
+    the threads behind each link show everybody.
+  </p>
+  <p>
+    Every comment, vote and name is shown only after its signature has been checked in your
+    browser. A comment its author deleted is not shown, one with five or more down-votes is
     collapsed, a run of near-identical comments from one key is folded into one, and after three
-    comments from the same site the rest from it are folded, so one busy site cannot fill the page.
-    Nobody picks what appears here, so it can contain anything people wrote.
+    comments from the same site the rest from it are folded.
   </p>
   <p>
     <a href="/">NostrComments</a> · <a href="/thread/">Read a thread</a> ·
@@ -60,6 +66,7 @@
 </div>
 <script src="../lib/read.js"></script>
 <script src="../lib/draw.js"></script>
+<script src="writers.js"></script>
 <script src="latest.js"></script>
 </body>
 </html>

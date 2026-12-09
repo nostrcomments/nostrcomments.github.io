@@ -61,7 +61,7 @@ for (const [page, want] of Object.entries(PAGES)) {
     for (const href of [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m => m[1]))
         ok(fs.existsSync(path.join(ROOT, path.dirname(page), href)), `${page}: stylesheet ${href} exists`);
 }
-const SCRIPTS = ['lib/read.js', 'lib/draw.js', 'thread/thread.js', 'latest/latest.js', 'embed/frame.js', 'embed/page.js'];
+const SCRIPTS = ['lib/read.js', 'lib/draw.js', 'thread/thread.js', 'latest/latest.js', 'latest/writers.js', 'embed/frame.js', 'embed/page.js'];
 for (const js of SCRIPTS) {
     const src = read(js);
     ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function/.test(src), `${js}: no HTML-from-string or eval`);
@@ -361,6 +361,26 @@ async function runFrame(hash, { https = true } = {}) {
     ok(v.older === false, 'latest: no relay was full, so there is nothing older to ask for');
     const future = { ...E.plain, id: 'ef'.repeat(32), created_at: Math.floor(Date.now() / 1000) + 86400 };
     ok(await feed.offer(future) === false, 'latest: a comment dated in the future is refused');
+
+    // Only the chosen writers: asked for by key, and refused when a relay sends someone else.
+    const S4 = { ...crypt, WebSocket: FakeWS };
+    vm.runInNewContext(read('lib/read.js'), S4);
+    const picked = S4.NCRead.createFeed({ writers: [FX.pubkeys.alice.toUpperCase()], hide: [E.plain.id] });
+    const before4 = requests.length, ups4 = [];
+    await S4.NCRead.readLatest(picked, (view, done) => ups4.push({ view, done }));
+    const reqs4 = requests.slice(before4).flatMap(r => r.reqs);
+    const flat4 = ups4.at(-1).view.items.flatMap(i => i.type === 'fold' ? i.rest : [i]);
+    ok(reqs4[0].authors?.join() === FX.pubkeys.alice && reqs4[0]['#K']?.join() === 'web',
+       'latest: with a list of writers, the relays are asked for those keys only');
+    ok(flat4.length > 0 && flat4.every(i => i.ev.pubkey === FX.pubkeys.alice),
+       'latest: a comment by anybody else is refused even when a relay sends it');
+    ok(!flat4.some(i => i.ev.id === E.plain.id), 'latest: a hidden comment is left out');
+    const W = {};
+    vm.runInNewContext(read('latest/writers.js'), { window: W });
+    ok(W.NCWriters.writers.length > 0 && [...W.NCWriters.writers, ...W.NCWriters.hide].every(k => /^[0-9a-f]{64}$/.test(k)),
+       'latest: writers.js lists hex keys and hex ids only');
+    ok(/<script src="writers\.js"><\/script>\s*<script src="latest\.js">/.test(read('latest/index.html')),
+       'latest: the page loads its list of writers before it reads');
 
     // A drawn comment links to the reader for its page, never to the page itself.
     const doc = { createElement: tag => ({ tag, children: [], className: '', ownerDocument: doc,
