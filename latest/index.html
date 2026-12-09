@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Latest comments everywhere — NostrComments</title>
+<meta name="description" content="The newest comments written on any web page, read straight from public Nostr relays.">
+<!--
+  The newest comments on any page, for people who want to see what is being discussed right now.
+
+  Like /thread/, everything happens in the visitor's browser: it asks the public relays for the
+  newest NIP-22 comments on web pages, checks every signature, and draws what passes. The reading
+  is createFeed and readLatest in ../lib/read.js; the drawing is ../lib/draw.js, as for a thread.
+
+  The policy is /thread/'s: scripts and styles from this site only, connections to the listed
+  relays only. tests/run.mjs checks it.
+-->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src wss://nos.lol wss://relay.damus.io wss://relay.primal.net wss://nostr.oxtr.dev wss://nostr.mom wss://relay.nostr.net; base-uri 'none'; form-action 'none'">
+<link rel="stylesheet" href="../thread/thread.css">
+<link rel="stylesheet" href="latest.css">
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <img src="../favicon.svg" alt="">
+  <h1>Latest comments everywhere</h1>
+</header>
+<p class="sub">
+  The newest comments written on any web page, newest first, from public Nostr relays. Press the
+  page a comment is on to read the whole thread there.
+</p>
+
+<p id="status"></p>
+<ol id="thread"></ol>
+<button type="button" id="more" class="more" hidden>Show older comments</button>
+
+<footer>
+  <p>
+    This page queries relays straight from your browser: <span class="note">nos.lol, relay.damus.io,
+    relay.primal.net, nostr.oxtr.dev, nostr.mom, relay.nostr.net</span>. They see your IP, as any
+    server you contact does. Nothing is sent anywhere else, and there is no server behind this page.
+  </p>
+  <p>
+    It shows comments from every app that writes Nostr comments on web pages, not only from the
+    extension. Every comment, vote and name is shown only after its signature has been checked in
+    your browser. A comment its author deleted is not shown, one with five or more down-votes is
+    collapsed, a run of near-identical comments from one key is folded into one, and after three
+    comments from the same site the rest from it are folded, so one busy site cannot fill the page.
+    Nobody picks what appears here, so it can contain anything people wrote.
+  </p>
+  <p>
+    <a href="/">NostrComments</a> · <a href="/thread/">Read a thread</a> ·
+    <a href="https://addons.mozilla.org/firefox/addon/nostrcomments/">Firefox</a> ·
+    <a href="https://chromewebstore.google.com/detail/nostrcomments/ebmgdpicceaencegknannfaljhbfgido">Chrome</a> ·
+    <a href="https://github.com/briskness-byte/NostrComments/blob/main/ABUSE.md">ABUSE.md</a>
+  </p>
+</footer>
+
+</div>
+<script src="../lib/read.js"></script>
+<script src="../lib/draw.js"></script>
+<script src="latest.js"></script>
+</body>
+</html>

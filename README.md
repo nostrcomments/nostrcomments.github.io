@@ -17,6 +17,7 @@ itself, so it had better be true here too.
 
 - `index.html` — the landing page, with `screenshot.png`, `demo.mp4` and `demo-poster.png`
 - `thread/` — the thread reader, for people without the extension
+- `latest/` — the newest comments on any page, from every app that writes them
 - `embed/` — the comment box for site owners
 - `lib/` — the reading and drawing code shared by those two
 - `tests/` — offline checks for the reader and the embed
@@ -45,6 +46,16 @@ files because the Content-Security-Policy allows nothing inline.
 The reading rules are copied from the extension's content.js, block by block, between
 `// content.js: <name>` markers in lib/read.js. When check.mjs reports a block as changed, copy
 the new lines from content.js into that block and run both checks again.
+
+## Latest comments
+
+`/latest/` asks the same relays for the newest NIP-22 comments on web pages (kind 1111, `K` "web"),
+for no page in particular, and draws them newest first with the page each is on; that line links
+to `/thread/` for the page. The reading is `createFeed` and `readLatest` in `lib/read.js`. It is
+not one thread, so the copied thread rules do not run as they stand; it makes the same checks in
+their spirit — signatures, deletions by the author, five down-votes collapse, near-identical runs
+from one key fold — and folds a site after three comments, so one busy site cannot fill the page.
+"Show older comments" asks from the end of the window every relay has answered completely.
 
 ## The embed
 

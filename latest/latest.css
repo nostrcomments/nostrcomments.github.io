@@ -1,0 +1,5 @@
+/* On top of ../thread/thread.css. */
+.who .page { color:var(--muted); font-size:12px; text-decoration:none; word-break:break-all; unicode-bidi:isolate; }
+.who .page:hover { color:var(--blue); text-decoration:underline; }
+.more { display:block; margin:16px auto 0; }
+.more[hidden] { display:none; }

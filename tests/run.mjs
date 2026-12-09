@@ -30,6 +30,7 @@ const scriptHash = js => "'sha256-" + crypto.createHash('sha256').update(js).dig
 const inlineScripts = html => [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
 const PAGES = {
     'thread/index.html': { connect: RELAYS, frame: null, inline: 0 },
+    'latest/index.html': { connect: RELAYS, frame: null, inline: 0 },
     'embed/frame.html':  { connect: RELAYS, frame: null, inline: 0 },
     'embed/index.html':  { connect: null, frame: ["'self'"], inline: 1 },
 };
@@ -60,7 +61,7 @@ for (const [page, want] of Object.entries(PAGES)) {
     for (const href of [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m => m[1]))
         ok(fs.existsSync(path.join(ROOT, path.dirname(page), href)), `${page}: stylesheet ${href} exists`);
 }
-const SCRIPTS = ['lib/read.js', 'lib/draw.js', 'thread/thread.js', 'embed/frame.js', 'embed/page.js'];
+const SCRIPTS = ['lib/read.js', 'lib/draw.js', 'thread/thread.js', 'latest/latest.js', 'embed/frame.js', 'embed/page.js'];
 for (const js of SCRIPTS) {
     const src = read(js);
     ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function/.test(src), `${js}: no HTML-from-string or eval`);
@@ -324,8 +325,57 @@ async function runFrame(hash, { https = true } = {}) {
        'a canonical link is resolved against the page, normalised, and only http(s) is read');
 }
 
+// ---- the latest comments everywhere ---------------------------------------------------------------
+// The same fake relays, the first still hostile. Every fixture comment on a web page is a candidate;
+// the rules are the feed's own, plus one busy site folded after three.
+{
+    const before = requests.length;
+    const S3 = { ...crypt, WebSocket: FakeWS };
+    vm.runInNewContext(read('lib/read.js'), S3);
+    const feed = S3.NCRead.createFeed();
+    const ups = [];
+    await S3.NCRead.readLatest(feed, (view, done) => ups.push({ view, done }));
+    const v = ups.at(-1).view;
+    const flat = v.items.flatMap(i => i.type === 'fold' ? i.rest : [i]);
+    const got = name => flat.find(i => i.ev.id === E[name].id);
+    const reqs = requests.slice(before).flatMap(r => r.reqs);
+    ok(ups.at(-1).done && ups.length >= 2, 'latest: drawn before the votes are checked, and again when done');
+    ok(reqs[0].kinds.join() === '1111' && reqs[0]['#K']?.join() === 'web' && !reqs.some(f => f['#I'] || f['#r']),
+       'latest: asks for comments on web pages by K "web", for no page in particular');
+    ok(got('plain')?.ev.content === E.plain.content && !flat.some(i => i.ev.content === 'forged text, same id and signature'),
+       'latest: a forged copy that arrives first does not replace the genuine comment');
+    ok(!got('deletedByAuthor') && got('deleteAttempted') && !got('plain').deleted, 'latest: deleted by its author is gone; somebody else\'s or a forged deletion is ignored');
+    ok(!got('lowercaseOnly') && !got('legacyNote') && !got('replyNoPageTag'), 'latest: only kind 1111 with an uppercase I address');
+    ok(got('otherPage')?.page === 'https://example.com/another-article' && got('plain').page === FX.PAGE, 'latest: every comment knows its page');
+    ok(got('downvoted').hidden && !got('fourDown').hidden && !got('forgedTarget').hidden, 'latest: five real down-votes collapse a comment, forged ones do not count');
+    ok(got('plain').name === 'Alice', 'latest: the newest verified profile gives the name');
+    const top = v.items.filter(i => i.type === 'comment');
+    const siteFolds = v.items.filter(i => i.type === 'fold' && i.host);
+    ok(top.length === 3 && siteFolds.length === 1 && siteFolds[0].host === 'example.com' &&
+       siteFolds[0].label === `and ${siteFolds[0].rest.length} more on example.com — show` && v.items.indexOf(siteFolds[0]) === 3,
+       'latest: three comments from one site, then the rest of that site folded in place');
+    ok(flat.filter(i => [E.same1.id, E.same2.id, E.same3.id].includes(i.ev.id)).length === 3 &&
+       v.items.flatMap(i => i.type === 'fold' && !i.host ? i.rest : []).length + siteFolds[0].rest.length + top.length === flat.length,
+       'latest: near-identical comments are still all reachable');
+    ok(top.every((x, i) => !i || top[i - 1].ev.created_at >= x.ev.created_at), 'latest: newest first');
+    ok(v.older === false, 'latest: no relay was full, so there is nothing older to ask for');
+    const future = { ...E.plain, id: 'ef'.repeat(32), created_at: Math.floor(Date.now() / 1000) + 86400 };
+    ok(await feed.offer(future) === false, 'latest: a comment dated in the future is refused');
+
+    // A drawn comment links to the reader for its page, never to the page itself.
+    const doc = { createElement: tag => ({ tag, children: [], className: '', ownerDocument: doc,
+                                           append(...c) { this.children.push(...c); }, appendChild(c) { this.children.push(c); } }),
+                  createTextNode: text => ({ tag: '#text', text }) };
+    const D = { ...S3, URLSearchParams };
+    vm.runInNewContext(read('lib/draw.js'), D);
+    const li = D.NCDraw.drawComment(doc, got('plain'));
+    const a = li.children[0].children.find(c => c.className === 'page');
+    ok(a && a.href === '../thread/#' + new URLSearchParams({ url: FX.PAGE }) && a.textContent === 'on example.com/article',
+       'latest: the page line links to /thread/ with the address in the fragment');
+}
+
 // ---- what the pages promise ---------------------------------------------------------------------
-const publicText = ['embed/index.html', 'embed/frame.html', 'thread/index.html'].map(read).join('\n');
+const publicText = ['embed/index.html', 'embed/frame.html', 'thread/index.html', 'latest/index.html'].map(read).join('\n');
 ok(!/permanent|uncensor|censorship[- ]?(proof|resistant)|forever|can ?not be (removed|deleted)|impossible to (remove|delete)/i.test(publicText),
    'no page claims comments are permanent or uncensorable');
 ok(howto.includes('href="https://github.com/briskness-byte/NostrComments/blob/main/ABUSE.md"'), 'the instructions point to ABUSE.md');
